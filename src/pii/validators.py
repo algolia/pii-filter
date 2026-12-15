@@ -12,16 +12,7 @@ import json
 from importlib import resources
 from pathlib import Path
 
-try:  # optional extra: pip install "algolia-pii[phone]"
-    import phonenumbers
-except ImportError:  # pragma: no cover - exercised by the no-extra install path
-    phonenumbers = None  # type: ignore[assignment]
-
-#: True when Google's libphonenumber backing is importable. Detection never
-#: hard-requires it; it only tightens phone precision when explicitly enabled
-#: (see ``phone_digits_strict`` and ``Tier1Detector(strict_phone=True)``). The Go
-#: implementation has no equivalent and stays on the digit-count heuristic.
-PHONENUMBERS_AVAILABLE: bool = phonenumbers is not None
+import phonenumbers
 
 
 def _digits(s: str) -> str:
@@ -250,47 +241,83 @@ def _is_arxiv_id(s: str) -> bool:
     return left.isdigit() and right.isdigit() and len(left) == 4 and 4 <= len(right) <= 5
 
 
-def phone_digits(match: str) -> bool:
-    """E.164 allows 9..15 significant digits. A dotted quad is an IP, not a phone,
-    and an arXiv identifier (NNNN.NNNNN) is a citation token, not a phone."""
-    if _is_ipv4_shaped(match):
-        return False
-    if _is_arxiv_id(match):
-        return False
-    n = len(_digits(match))
-    return 9 <= n <= 15
+#: Characters the PHONE regexes can emit. Restricting the validator's alphabet
+#: keeps direct API calls deterministic and identical in Python and Go.
+_PHONE_CHARS = frozenset("0123456789+ .-()")
 
 
-def phone_digits_strict(match: str) -> bool:
-    """Optional libphonenumber-backed phone validation.
+def _phone_ascii_digits(s: str) -> str | None:
+    if not s or any(ch not in _PHONE_CHARS for ch in s):
+        return None
+    return "".join(ch for ch in s if "0" <= ch <= "9")
 
-    Layered on top of the deterministic heuristic so it can only *raise* precision:
 
-    1. The digit-count heuristic (``phone_digits``) is the floor. If it rejects,
-       so do we -- the extra never widens recall.
-    2. If the ``phonenumbers`` extra is absent, the heuristic result stands
-       (genuine optionality: core install behaves exactly as today).
-    3. If present and the candidate parses (E.164 ``+CC`` form, or otherwise
-       region-determinable), require ``is_valid_number`` -- this rejects
-       digit-strings the heuristic accepts but that are not dialable (impossible
-       national length, unassigned area code, ...).
-    4. If present but the candidate cannot be parsed region-free (a bare national
-       number with no country code, e.g. ``05.36.49.56.78``), fall back to the
-       heuristic result rather than drop a number we cannot judge.
+def _international_digits(s: str) -> str | None:
+    """Digits after the international prefix for a ``+CC...`` or ``00CC...``
+    candidate, or None when the candidate is not in international form.
 
-    Enabled only via ``Tier1Detector(strict_phone=True)``; the default detector
-    (and therefore the cross-language golden corpus) keeps the deterministic
-    ``phone_digits`` so its result stays environment-independent and matches Go.
+    A leading ``00`` counts as the international prefix only when the following
+    digit can open an E.164 country code (1-9). Grouped national numbers that
+    happen to start with ``000`` (e.g. a grouped SIREN) keep the regionless path.
     """
-    if not phone_digits(match):
+    if not s:
+        return None
+    if any(ch not in _PHONE_CHARS for ch in s):
+        return None
+    digits = "".join(ch for ch in s if "0" <= ch <= "9")
+    if s.startswith("+"):
+        if s.count("+") != 1:
+            return None
+        return digits
+    if s.startswith("00") and len(digits) >= 3 and digits[2] in "123456789":
+        return digits[2:]
+    return None
+
+
+def phone_e164(match: str) -> bool:
+    """Validate an international E.164 number (ITU-T E.164; Google
+    libphonenumber validity metadata).
+
+    Accepts the standard ``+CC...`` form and the ``00CC...`` international prefix
+    (normalized to ``+`` before parsing), with or without the separators the
+    PHONE regexes allow. The digit count is bounded by E.164's 15-digit maximum
+    and the number must be valid for its country code. Returns False for bare
+    national numbers: without a region they cannot be validated region-free (use
+    ``phone_valid`` for the PHONE entity's documented fallback) or for any
+    candidate the parser rejects.
+    """
+    s = match.strip()
+    digits = _international_digits(s)
+    if digits is None or not digits or digits[0] == "0" or len(digits) > 15:
         return False
-    if phonenumbers is None:
-        return True
     try:
-        parsed = phonenumbers.parse(match, None)
+        parsed = phonenumbers.parse("+" + digits, None)
     except phonenumbers.NumberParseException:
-        return True  # not region-determinable -> keep the heuristic's decision
+        return False
     return bool(phonenumbers.is_valid_number(parsed))
+
+
+def phone_valid(match: str) -> bool:
+    """PHONE entity validator: libphonenumber E.164 validation for international
+    candidates, with a documented regionless fallback for bare national numbers.
+
+    - A candidate with a ``+`` or ``00`` international prefix (``phone_e164``)
+      must be a valid number for its country code; impossible area codes and
+      lengths are rejected.
+    - A bare national number (no country code, e.g. ``05.36.49.56.78``) cannot be
+      parsed region-free. It keeps the 9..15 digit fallback, excluding dotted
+      quads and arXiv identifiers, so existing national corpus positives survive.
+      This is a known precision limit, documented in SPEC.md and README.md.
+    """
+    s = match.strip()
+    if _is_ipv4_shaped(s) or _is_arxiv_id(s):
+        return False
+    if _international_digits(s) is not None:
+        return phone_e164(s)
+    digits = _phone_ascii_digits(s)
+    if digits is None:
+        return False
+    return 9 <= len(digits) <= 15
 
 
 def _compact(match: str) -> str:
@@ -381,8 +408,8 @@ VALIDATORS = {
     "luhn": valid_credit_card,
     "iban_mod97": iban_mod97,
     "ipv4_octets": ipv4_octets,
-    "phone_digits": phone_digits,
-    "phone_digits_strict": phone_digits_strict,
+    "phone_e164": phone_e164,
+    "phone_valid": phone_valid,
     "fr_nir": fr_nir,
     "fr_tax_id": fr_tax_id,
     "fr_siret": fr_siret,

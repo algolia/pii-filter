@@ -15,8 +15,8 @@ compliance-sensitive release.
 - [Chunked mod-97 worked example](https://medium.com/@matlabb/iban-structure-and-mod-97-validation-algorithm-719e3d4db5f2) — avoiding bigint overflow.
 - [Social Security number](https://en.wikipedia.org/wiki/Social_Security_number) — structure, invalid ranges, Woolworth number, ITIN overlap.
 - [SSA randomization FAQ](https://www.ssa.gov/employer/randomizationfaqs.html) — 2011 randomization; geographic heuristics dead.
-- [E.164](https://en.wikipedia.org/wiki/E.164) — phone format, ≤15-digit rule, country codes.
-- [libphonenumber](https://libphonenumber.org/) — validity vs possibility for phone FP mitigation.
+- [ITU-T E.164](https://www.itu.int/rec/T-REC-E.164/en) — international telephone numbering plan: country codes, ≤15-digit rule.
+- [Google libphonenumber](https://github.com/google/libphonenumber) — validity metadata used by Python `phonenumbers` and Go `nyaruka/phonenumbers`.
 - [RFC 1918](https://datatracker.ietf.org/doc/html/rfc1918) — IPv4 private ranges.
 - [RFC 4291](https://www.rfc-editor.org/rfc/rfc4291) — IPv6 addressing, `::`, reserved prefixes.
 - [NPI check digit](https://www.eclaims.com/articles/how-to-calculate-the-npi-check-digit/) — modified Luhn (`80840` prefix).
@@ -49,7 +49,7 @@ compliance-sensitive release.
 - [Go `net.ParseIP`](https://pkg.go.dev/net#ParseIP) — authoritative IP parsing.
 - [Go `regexp`](https://pkg.go.dev/regexp) — RE2; no lookaround (corpus-as-contract rationale).
 - [RE2 syntax](https://github.com/google/re2/wiki/Syntax) — supported/unsupported constructs.
-- [nyaruka/phonenumbers](https://github.com/nyaruka/phonenumbers) — Go libphonenumber port.
+- [nyaruka/phonenumbers](https://github.com/nyaruka/phonenumbers) — Go libphonenumber port; `IsValidNumber` backs `PhoneE164`/`PhoneValid`.
 - [GCP Sensitive Data Protection](https://cloud.google.com/sensitive-data-protection/docs) — managed DLP.
 - [AWS Comprehend PII](https://docs.aws.amazon.com/comprehend/latest/dg/how-pii.html) — managed PII detection.
 - [Azure AI Language PII](https://learn.microsoft.com/azure/ai-services/language-service/personally-identifiable-information/overview) — managed PII detection.

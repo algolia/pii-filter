@@ -26,8 +26,8 @@ corpus is therefore the cross-language contract, not the regex source.
   expansion; use it to confirm regex candidates rather than trusting a pattern.
 - **`github.com/nyaruka/phonenumbers`** — a Go port of Google's libphonenumber;
   `IsValidNumber` checks allocated ranges, far stronger than a digit-count regex.
-  Worth adopting if phone precision matters (our current Tier-1 uses a
-  digit-count + boundary + not-IP-shape tripwire instead).
+  Tier-1 adopts it for international PHONE validation; bare national numbers keep
+  a digit-count fallback because they cannot be validated region-free.
 - **`github.com/nbutton23/zxcvbn-go`**, assorted `go-... /pii` repos — small,
   uneven maintenance; treat as references, not dependencies.
 

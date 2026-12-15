@@ -5,6 +5,7 @@ from .detect import Detector, RegexBaselineDetector, Tier1Detector, resolve_over
 from .spec import load_entities
 from .tier2 import NullTier2, Tier2Backend
 from .types import EntitySpec, Example, Finding, Policy
+from .validators import phone_e164, phone_valid
 
 __all__ = [
     "Detector",
@@ -15,6 +16,8 @@ __all__ = [
     "block_if_detected",
     "log_safe",
     "spec_policy",
+    "phone_e164",
+    "phone_valid",
     "Rejected",
     "Tier2Backend",
     "NullTier2",

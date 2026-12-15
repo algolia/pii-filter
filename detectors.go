@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/nyaruka/phonenumbers"
 )
 
 // regexDetector is a Tier-1 detector: a compiled pattern plus an optional
@@ -48,12 +50,14 @@ var (
 	// The spec's left lookbehind exists to stop backtracking; RE2 scans in linear
 	// time without it and reports the same leftmost matches.
 	emailRe = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`)
-	// Candidate phone: optional +CC, optional (area), then digit groups joined by
-	// a single separator. Validated by digit count + boundary checks.
-	phoneRe = regexp.MustCompile(`(?:\+\d{1,3}[ .\-]?)?(?:\(\d{1,4}\)[ .\-]?)?\d{1,8}(?:[ .\-]\d{1,8}){1,6}`)
-	// E.164 written compact or with one separator after the country code: the
-	// spec's first PHONE alternative, boundaries checked in phoneDetector.
-	phoneE164Re = regexp.MustCompile(`\+[1-9][0-9]{0,2}[ .\-]?[0-9]{6,14}`)
+	// Candidate phone: optional +CC or 00CC, optional (area), then digit groups
+	// joined by a single separator. Validated by PhoneValid (libphonenumber for
+	// international forms, documented regionless fallback for bare national).
+	phoneRe = regexp.MustCompile(`(?:(?:\+|00)\d{1,3}[ .\-]?)?(?:\(\d{1,4}\)[ .\-]?)?\d{1,8}(?:[ .\-]\d{1,8}){1,6}`)
+	// E.164 written compact or with one separator after the country code, with
+	// "+" or the "00" international prefix: the spec's first PHONE alternative,
+	// boundaries checked in phoneDetector.
+	phoneE164Re = regexp.MustCompile(`(?:\+|00)[1-9][0-9]{0,2}[ .\-]?[0-9]{6,14}`)
 	// Card: a whole digit run of 13+ digits, single spaces/hyphens between
 	// digits. creditCardDetector reports the run or its valid windows of whole
 	// groups (Python card_spans). Validated by Luhn + IIN + length.
@@ -271,9 +275,10 @@ func newIPDetector() Detector {
 
 func newPhoneDetector() Detector { return phoneDetector{} }
 
-// phoneDetector handles the boundary + digit-count rules the spec's lookbehind
-// regex encodes, which RE2 cannot express. Phone has no checksum, so its score
-// is below the checksum-validated entities.
+// phoneDetector handles the boundary rules the spec's lookbehind regex encodes,
+// which RE2 cannot express, and validates candidates through PhoneValid (mirrors
+// Python's phone_valid). Phone has no checksum, so its score is below the
+// checksum-validated entities.
 type phoneDetector struct{}
 
 func (phoneDetector) Entity() Entity { return EntityPhone }
@@ -281,9 +286,9 @@ func (phoneDetector) Entity() Entity { return EntityPhone }
 func (phoneDetector) Find(text string) []Finding {
 	var out []Finding
 
-	// The E.164 alternative: whenever it matches, the grouped pattern could only
-	// match the same span, so a separate scan finds what Python's alternation
-	// finds (overlap resolution drops the duplicate).
+	// The E.164/00 alternative: whenever it matches, the grouped pattern could
+	// only match the same span, so a separate scan finds what Python's
+	// alternation finds (overlap resolution drops the duplicate).
 	for _, loc := range phoneE164Re.FindAllStringIndex(text, -1) {
 		start, end := loc[0], loc[1]
 		if start > 0 && isASCIIDigit(text[start-1]) {
@@ -298,11 +303,12 @@ func (phoneDetector) Find(text string) []Finding {
 			continue // another digit group follows: the grouped reading owns it
 		}
 
-		if n := countDigits(text[start:end]); n < 9 || n > 15 {
+		match := text[start:end]
+		if !PhoneValid(match) {
 			continue
 		}
 
-		out = append(out, Finding{Entity: EntityPhone, Start: start, End: end, Score: 0.85, Tier: Tier1, Text: text[start:end]})
+		out = append(out, Finding{Entity: EntityPhone, Start: start, End: end, Score: 0.85, Tier: Tier1, Text: match})
 	}
 
 	for _, loc := range phoneRe.FindAllStringIndex(text, -1) {
@@ -318,24 +324,7 @@ func (phoneDetector) Find(text string) []Finding {
 		}
 
 		match := text[start:end]
-
-		// Anything shaped like a dotted quad (a.b.c.d) is an IP attempt, not a
-		// phone: if it is a valid IPv4 the IP detector owns it; if not (e.g.
-		// 192.168.1.300) it is nothing. Either way phone must not claim it.
-		if isIPv4Shaped(strings.TrimSpace(match)) {
-			continue
-		}
-
-		// An arXiv identifier (NNNN.NNNNN, e.g. 2506.12345) is a citation token,
-		// not a dialable number, but its 9 digits pass the E.164 count. Reject it
-		// so dev-tool / academic text stays clean.
-		if isArxivID(strings.TrimSpace(match)) {
-			continue
-		}
-
-		// E.164 allows 9..15 significant digits; this also rejects dates and
-		// short grouped numbers.
-		if n := countDigits(match); n < 9 || n > 15 {
+		if !PhoneValid(match) {
 			continue
 		}
 
@@ -350,6 +339,108 @@ func (phoneDetector) Find(text string) []Finding {
 	}
 
 	return out
+}
+
+// Phone validation follows ITU-T E.164 and Google libphonenumber validity
+// metadata, mirroring Python's phone_e164 and phone_valid in validators.py.
+
+const phoneChars = "0123456789+ .-()"
+
+func isPhoneChar(b byte) bool {
+	return (b >= '0' && b <= '9') || strings.IndexByte(phoneChars, b) >= 0
+}
+
+// allowedPhoneDigits returns the ASCII digits of s, or false when s is empty or
+// contains a character the PHONE regexes never emit. Restricting the alphabet
+// keeps direct API calls identical in Python and Go.
+func allowedPhoneDigits(s string) (string, bool) {
+	if s == "" {
+		return "", false
+	}
+
+	var b strings.Builder
+
+	for i := 0; i < len(s); i++ {
+		if !isPhoneChar(s[i]) {
+			return "", false
+		}
+
+		if isASCIIDigit(s[i]) {
+			b.WriteByte(s[i])
+		}
+	}
+
+	return b.String(), true
+}
+
+// phoneInternationalDigits returns the digits after the international prefix for
+// a +CC... or 00CC... candidate, or false when the candidate is not in
+// international form. A leading 00 counts only when the next digit can open an
+// E.164 country code (1-9), so grouped national numbers starting 000 keep the
+// regionless path.
+func phoneInternationalDigits(s string) (string, bool) {
+	digits, ok := allowedPhoneDigits(s)
+	if !ok {
+		return "", false
+	}
+
+	if strings.HasPrefix(s, "+") {
+		if strings.Count(s, "+") != 1 {
+			return "", false
+		}
+
+		return digits, true
+	}
+
+	if strings.HasPrefix(s, "00") && len(digits) >= 3 && digits[2] >= '1' && digits[2] <= '9' {
+		return digits[2:], true
+	}
+
+	return "", false
+}
+
+// PhoneE164 validates an international E.164 number (ITU-T E.164; Google
+// libphonenumber validity metadata). It accepts the standard +CC... form and the
+// 00CC... international prefix (normalized to + before parsing), with or without
+// the separators the PHONE regexes allow. It returns false for bare national
+// numbers (no region to validate against), invalid numbers, and anything over
+// E.164's 15-digit maximum. Mirrors Python's phone_e164.
+func PhoneE164(match string) bool {
+	s := strings.TrimSpace(match)
+
+	digits, ok := phoneInternationalDigits(s)
+	if !ok || digits == "" || digits[0] == '0' || len(digits) > 15 {
+		return false
+	}
+
+	parsed, err := phonenumbers.Parse("+"+digits, "")
+	if err != nil {
+		return false
+	}
+
+	return phonenumbers.IsValidNumber(parsed)
+}
+
+// PhoneValid is the PHONE entity validator: libphonenumber E.164 validation for
+// international candidates (+ or 00 prefix), with the documented regionless
+// fallback for bare national numbers (9..15 digits, not a dotted quad or arXiv
+// id) so existing corpus positives survive. Mirrors Python's phone_valid.
+func PhoneValid(match string) bool {
+	s := strings.TrimSpace(match)
+	if isIPv4Shaped(s) || isArxivID(s) {
+		return false
+	}
+
+	if _, ok := phoneInternationalDigits(s); ok {
+		return PhoneE164(s)
+	}
+
+	digits, ok := allowedPhoneDigits(s)
+	if !ok {
+		return false
+	}
+
+	return len(digits) >= 9 && len(digits) <= 15
 }
 
 // --- Validators ---

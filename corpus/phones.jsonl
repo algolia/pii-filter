@@ -9,9 +9,15 @@
 {"text": "Berlin: +493023125042", "entities": [{"type": "PHONE", "start": 8, "end": 21, "value": "+493023125042"}]}
 {"text": "US line +1 2025550188 (fiction range)", "entities": [{"type": "PHONE", "start": 8, "end": 21, "value": "+1 2025550188"}]}
 {"text": "fr +33 536495678 ok", "entities": [{"type": "PHONE", "start": 3, "end": 16, "value": "+33 536495678"}]}
+{"text": "Call 0033 1 99 00 12 34 after noon.", "entities": [{"type": "PHONE", "start": 5, "end": 23, "value": "0033 1 99 00 12 34"}]}
+{"text": "FR compact 0033199001234.", "entities": [{"type": "PHONE", "start": 11, "end": 24, "value": "0033199001234"}]}
+{"text": "UK desk 0044 20 7946 0958.", "entities": [{"type": "PHONE", "start": 8, "end": 25, "value": "0044 20 7946 0958"}]}
+{"text": "UK compact 00442079460958.", "entities": [{"type": "PHONE", "start": 11, "end": 25, "value": "00442079460958"}]}
 {"text": "Order 0123456789 shipped today.", "entities": []}
 {"text": "Views +1234567 this week.", "entities": []}
 {"text": "Delta +1234567890123456 bytes.", "entities": []}
+{"text": "Call +1 111 111 1111 now.", "entities": []}
+{"text": "Ref +1 2345678901234 today.", "entities": []}
 {"text": "See RFC 2616 section 4.2 for details.", "entities": []}
 {"text": "The build finished at 2026-06-29 in CI.", "entities": []}
 {"text": "Only 42 seats remain in room 204.", "entities": []}

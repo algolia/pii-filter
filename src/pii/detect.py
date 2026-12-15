@@ -91,20 +91,13 @@ class Tier1Detector:
     def __init__(
         self,
         entities: tuple[EntitySpec, ...] | None = None,
-        strict_phone: bool = False,
     ) -> None:
-        """``strict_phone`` opts into the libphonenumber-backed phone validator.
-        It is off by default so the default detector -- and the
-        cross-language golden corpus scored against it -- stays deterministic and
-        matches the Go implementation, which has no libphonenumber equivalent."""
         self._entities = entities or load_entities()
         self._compiled = []
         for e in self._entities:
             if not e.regex:
                 continue
             validator = e.validator
-            if strict_phone and e.name == "PHONE" and validator == "phone_digits":
-                validator = "phone_digits_strict"
             gate = None
             if e.requires_context:
                 gate = (tuple(fold(k) for k in e.context_keywords), e.context_window)
@@ -115,7 +108,7 @@ class Tier1Detector:
         for entity, pattern, validator, gate in self._compiled:
             # Phone has no checksum, so it carries lower confidence than the
             # checksum-validated entities.
-            score = 0.85 if validator == "phone_digits" else 1.0
+            score = 0.85 if entity == "PHONE" else 1.0
             for start, end in self._spans(text, pattern, validator):
                 if gate is not None and not has_keyword_before(text, start, *gate):
                     continue

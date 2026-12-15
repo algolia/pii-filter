@@ -554,10 +554,9 @@ markers = {main = "extra == \"bench\""}
 name = "phonenumbers"
 version = "9.0.34"
 description = "Python version of Google's common library for parsing, formatting, storing and validating international phone numbers."
-optional = true
+optional = false
 python-versions = ">=2.5"
 groups = ["main"]
-markers = "extra == \"phone\""
 files = [
     {file = "phonenumbers-9.0.34-py2.py3-none-any.whl", hash = "sha256:1221bf8e65bd2c02770226488af806d4636814bc997104d3a1f7de6ed6410bd2"},
     {file = "phonenumbers-9.0.34.tar.gz", hash = "sha256:00751c75d1166485ca80ce02ec15b6a61a2628e9b313381579330bc70c934075"},
@@ -1026,9 +1025,8 @@ files = [
 
 [extras]
 bench = ["matplotlib"]
-phone = ["phonenumbers"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11"
-content-hash = "78d1473a5b32f5154f61ace53fdce4493c00c24047761610489cc4a463d04d6d"
+content-hash = "7eadab4c3c5fa866bc7e3a0830b7e7a9f18127c8470bd4cbc9b6b31bd6ab07f8"

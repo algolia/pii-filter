@@ -85,8 +85,9 @@ Canonical `+[country_code][subscriber]`, ≤15 digits, no checksum. `+` plus 7�
 digits matches a large fraction of digit runs (invoices, ZIP+4, codes). Mitigation:
 `libphonenumber.isValidNumber()` (allocated ranges) + require `+` or country
 context + keyword proximity. FP risk: VERY HIGH raw → MEDIUM-LOW with
-libphonenumber + context. (Our Tier-1 uses a digit-count + boundary + not-IP-shape
-gate; it is a tripwire, not libphonenumber-grade validation.)
+libphonenumber + context. (Tier-1 now validates international numbers with
+libphonenumber `is_valid_number` in Python and Go; bare national numbers keep a
+digit-count fallback because they cannot be validated region-free.)
 
 ## 5. IPv4 + IPv6
 
@@ -163,8 +164,8 @@ When such a card shows up in real data, add the fixture and the range together.
 - https://medium.com/@matlabb/iban-structure-and-mod-97-validation-algorithm-719e3d4db5f2 — worked example of chunked mod-97.
 - https://en.wikipedia.org/wiki/Social_Security_number — SSN structure, invalid ranges, Woolworth number, ITIN overlap.
 - https://www.ssa.gov/employer/randomizationfaqs.html — SSA 2011 randomization.
-- https://en.wikipedia.org/wiki/E.164 — E.164 format, max-15-digit rule, country-code structure.
-- https://libphonenumber.org/ — libphonenumber validity vs possibility distinction.
+- https://www.itu.int/rec/T-REC-E.164/en — ITU-T E.164 international telephone numbering plan, max-15-digit rule, country-code structure.
+- https://github.com/google/libphonenumber — libphonenumber validity vs possibility distinction and validity metadata.
 - https://datatracker.ietf.org/doc/html/rfc1918 — IPv4 private ranges.
 - https://www.rfc-editor.org/rfc/rfc4291 — IPv6 addressing, `::`, reserved prefixes.
 - https://www.eclaims.com/articles/how-to-calculate-the-npi-check-digit/ — NPI modified-Luhn check digit.
