@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased · E.164 and libphonenumber phone validation
+## 0.3.0 — 2026-12-15 · E.164 and libphonenumber phone validation
 
 ### Added
 - Strict `phone_e164` (Python) and `PhoneE164` (Go) validators, registered in
