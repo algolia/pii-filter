@@ -1,6 +1,6 @@
 # algolia/pii-filter
 
-![Tier-1 at a glance: validators lift precision 0.34 → 1.00 and recall 0.95 → 1.00 on 355 corpus examples, 380 false positives removed to 0, every entity at precision 1.00, plus a live redaction demo.](docs/hero.png)
+![Tier-1 at a glance: validators lift precision 0.34 → 1.00 and recall 0.95 → 1.00 on 361 corpus examples, 393 false positives removed to 0, every entity at precision 1.00, plus a live redaction demo.](docs/hero.png)
 
 <sub>Regenerate: `PYTHONPATH=src python -m pii.bench.cli hero`</sub>
 
@@ -62,14 +62,26 @@ Read this before depending on anything below.
 - **Compact national phone numbers are not detected.** `0` plus 9-10 digits with
   no separator and no `+` (`0199001234`) is left alone: about 9% of random 10- and
   11-digit ids (order numbers, tracking codes) share that shape. Compact E.164
-  (`+33199001234`) and grouped national numbers are detected.
-- **Same corpus is not full parity.** Python and Go agree on every corpus row.
-  Outside it, cards and IBANs agree on all of three 20,000-string fuzz runs;
-  PHONE still disagrees on about 20 per 20,000 random strings, 837 per 20,000
-  IBAN- and card-shaped ones and 1,463 per 20,000 built around `+` signs (all
-  pre-existing, none added by the E.164 form). Go does not retry a phone match refused for
-  touching a digit, and Python's `\d` in the grouped phone pattern is Unicode
-  where Go's is ASCII.
+  (`+33199001234`), `00`-prefixed international forms (`0033199001234`, grouped
+  or compact) and grouped national numbers are detected.
+- **Phone validation is metadata-based, and bare national numbers stay
+  ambiguous.** International numbers (`+CC...` or `00CC...`, normalized to `+`)
+  are validated with Google libphonenumber validity metadata, per
+  [ITU-T E.164](https://www.itu.int/rec/T-REC-E.164/en) and
+  [libphonenumber](https://github.com/google/libphonenumber). Country metadata
+  versions can age between releases. A bare national number has no country code
+  to validate against: `phone_e164` / `PhoneE164` reject it, while the PHONE
+  entity keeps a 9-15 digit fallback (not an IP or arXiv id) to preserve corpus
+  positives such as `05.36.49.56.78`. That fallback is a tripwire, not
+  libphonenumber-grade validation.
+- **Same corpus is not full parity.** Python and Go agree on every corpus row and
+  share the same libphonenumber validation for international numbers. Outside it,
+  cards and IBANs agreed on three 20,000-string fuzz runs. Earlier PHONE fuzz runs
+  (before E.164 validation) disagreed on about 20 per 20,000 random strings, 837
+  per 20,000 IBAN- and card-shaped ones and 1,463 per 20,000 built around `+`
+  signs, and known boundary differences remain: Go does not retry a phone match
+  refused for touching a digit, and Python's `\d` in the grouped phone pattern is
+  Unicode where Go's is ASCII.
 - **Tier-2 (PERSON, ADDRESS) is an interface with a no-op backend today.** NER
   is a best-effort guess wherever it lands; honest out-of-domain F1 for open
   models clusters near 0.5 ([`docs/research-sota-2026-07.md`](docs/research-sota-2026-07.md)).
@@ -77,9 +89,9 @@ Read this before depending on anything below.
   and documented incomplete, never an inference model (the CJEU treats inferred
   Art. 9 data as Art. 9 data, so inference creates the liability it detects).
 - **Corpus numbers are corpus numbers.** Precision 1.00 is a point estimate on
-  355 curated examples, 207 labeled spans (overall CI floor 0.98, per
+  361 curated examples, 211 labeled spans (overall CI floor 0.98, per
   national-ID entity 0.80-0.87 on 15-25 spans each, CREDIT_CARD 0.80 on 15,
-  PHONE 0.83 on 19, IBAN 0.89 on 30); field accuracy is
+  PHONE 0.86 on 23, IBAN 0.89 on 30); field accuracy is
   unmeasured. The national-ID rows are synthetic, built
   by a seeded generator (`corpus/synth_ids.py`), not sampled from real text,
   and drawn from ranges meant to be unissued (its header says how strong each
@@ -214,7 +226,7 @@ corpus/*.jsonl      (golden, span-labeled  <- the cross-language contract)
   | Entity | What | Validation | Default policy |
   |---|---|---|---|
   | EMAIL | email address | regex | redact |
-  | PHONE | phone number, grouped or compact E.164 (`+` and 9-15 digits) | digit count, not an IP or date | redact |
+  | PHONE | phone number, grouped or compact E.164 (`+` or `00`, up to 15 digits) | libphonenumber validity metadata; bare national falls back to 9-15 digits, not an IP or date | redact |
   | CREDIT_CARD | payment card, also inside a longer digit run (card then expiry or CVV) | Luhn + IIN + length, card-shaped groups | reject |
   | IBAN | bank account, compact or in 4-character groups (space, NBSP, thin space, dot, dash), any case | per-country length + mod-97 | reject |
   | IP | IPv4 address | octet range | flag |
@@ -235,13 +247,13 @@ corpus/*.jsonl      (golden, span-labeled  <- the cross-language contract)
 
 ## The validators earn their keep (calibrated evidence)
 
-Span-level scores over the 355-example corpus (207 labeled spans), regex-only
+Span-level scores over the 361-example corpus (211 labeled spans), regex-only
 baseline vs validated Tier-1 (95% Wilson intervals, because n is small and
 honesty is the point):
 
 | Detector | Precision | Recall | False positives |
 |---|---|---|---|
-| regex-only baseline | 0.34 [0.30-0.38] | 0.95 [0.91-0.97] | 380 |
+| regex-only baseline | 0.34 [0.30-0.38] | 0.95 [0.91-0.97] | 393 |
 | **Tier-1 (validated)** | **1.00 [0.98-1.00]** | **1.00 [0.98-1.00]** | **0** |
 
 The baseline over-matches (Luhn/IIN-invalid cards, out-of-range IPs, invalid

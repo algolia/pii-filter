@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased · E.164 and libphonenumber phone validation
+
+### Added
+- Strict `phone_e164` (Python) and `PhoneE164` (Go) validators, registered in
+  `VALIDATORS`. They accept international E.164 forms with a `+` or `00` prefix
+  (normalizing leading `00` to `+`), enforce the 15-digit maximum, and validate
+  against Google libphonenumber validity metadata (ITU-T E.164). They reject bare
+  national numbers and non-phone lookalikes.
+- PHONE entity validator `phone_valid` / `PhoneValid` delegates international
+  candidates to the strict validator while keeping the documented regionless
+  fallback for bare national numbers (9-15 ASCII digits, not IPv4-shaped, not an
+  arXiv id), preserving corpus positives such as `05.36.49.56.78`.
+
+### Changed
+- PHONE now validates international numbers with libphonenumber in both Python
+  (`phonenumbers`, moved from the optional `phone` extra to core dependencies)
+  and Go (`github.com/nyaruka/phonenumbers`). The spec regex matches `+` and `00`
+  international prefixes, grouped or compact. Digit-count-only validation is gone
+  as the standard for PHONE; impossible numbers the old heuristic accepted
+  (`+1 111 111 1111`, `+1 2345678901234`, impossible lengths and area codes) are
+  rejected. `Tier1Detector(strict_phone=True)` and the optional `phone` extra are
+  removed.
+- Corpus: phones adds four `00`-prefix positives (grouped and compact for France
+  and the UK) and two impossible-international negatives; corpus is now 361
+  examples and 211 labeled spans. README benchmarks refreshed.
+- Limitations documented: bare national numbers remain ambiguous without a
+  region, and bundled libphonenumber country metadata can age between releases.
+
 ## 0.2.1 — 2026-11-17 · EMAIL ReDoS fix, grouped IBANs, card windows, compact E.164 phones
 
 ### Fixed

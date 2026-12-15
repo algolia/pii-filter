@@ -118,29 +118,32 @@ SHAs, semantic versions, and arXiv identifiers (`NNNN.NNNNN`). A detector that
 fires on these regresses precision. This contract is locked by the golden corpus
 (`corpus/dev_tooling.jsonl`), gated in both languages by
 `test_tier1_exactly_matches_corpus` (Python) and `TestCorpus` (Go). The arXiv case
-is the one that required a validator guard: `NNNN.NNNNN` passes the digit-count
-phone heuristic, so the phone validator rejects it explicitly in both languages.
+is the one that required a validator guard: `NNNN.NNNNN` passes the grouped phone
+pattern, so the phone validator rejects it explicitly in both languages.
 
-**Optional libphonenumber-backed phone validation (Python only).** Phone is the
-lowest-precision Tier-1 entity: its deterministic validator gates on an E.164
-digit count (9-15) and "not a dotted quad", which accepts digit strings that are
-not dialable. Python exposes an optional `phone` extra
-(`pip install "algolia-pii[phone]"`); with it installed,
-`Tier1Detector(strict_phone=True)` layers Google's libphonenumber
-`is_valid_number` on top of the heuristic, rejecting impossible national numbers
-and unassigned area codes. The extra is genuinely optional: detection never
-hard-requires it, and it only ever raises precision (a number the heuristic
-rejects stays rejected; a number that cannot be parsed region-free keeps the
-heuristic's decision).
+**Phone validation follows ITU-T E.164 and Google libphonenumber.** Both
+implementations validate international candidates against libphonenumber's
+validity metadata: Python uses `phonenumbers` (a core dependency) and Go uses
+`github.com/nyaruka/phonenumbers`. The PHONE spec matches `+CC...` and `00CC...`
+international forms, grouped or compact, and the validator normalizes a leading
+`00` to `+` before parsing with libphonenumber and no default region. The strict
+helpers `phone_e164` (Python) and `PhoneE164` (Go) accept only these international
+forms, enforce ITU-T E.164's 15-digit maximum, and reject bare national numbers,
+impossible lengths, unassigned area codes, IPv4 dotted quads, dates and arXiv
+ids. The PHONE entity validator (`phone_valid` / `PhoneValid`) delegates every
+international candidate to that strict check.
 
-This is a deliberate **Go/Python asymmetry**: Go stays on the digit-count
-heuristic (no native libphonenumber, and the binary-size / maintenance cost is not
-justified for the lowest-precision entity). To keep the two implementations
-exact-matching on the golden corpus, the extra is **off by default** — the default
-detector both languages score against uses the deterministic heuristic, so the
-corpus result is environment-independent. The precision gain is proven in
-`tests/test_phone_validation.py` (skipped when the extra is absent), not by
-diverging the shared corpus.
+Bare national numbers have no country code to validate against. They keep a
+documented regionless fallback heuristic: 9-15 ASCII digits over the phone
+alphabet, not IPv4-shaped and not an arXiv identifier. This preserves existing
+corpus positives such as `05.36.49.56.78`, but it is a tripwire rather than
+libphonenumber-grade validation: a bare national number can be ambiguous without
+context. Libphonenumber's country metadata is bundled with the library and can
+age between library releases. Both languages apply these same rules and are
+scored on the same golden corpus, so the result does not depend on an optional
+extra being installed. Authoritative references:
+[ITU-T E.164](https://www.itu.int/rec/T-REC-E.164/en) and
+[Google libphonenumber](https://github.com/google/libphonenumber).
 
 ### Tier 2 — probabilistic (contextual)
 
