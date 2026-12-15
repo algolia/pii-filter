@@ -7,14 +7,10 @@ license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "pyyaml>=6.0",
+    "phonenumbers>=8.13",
 ]
 
 [project.optional-dependencies]
-# Optional libphonenumber-backed phone validation. Absent by default:
-# the core install uses the deterministic digit-count heuristic. Enable with
-#   pip install "algolia-pii[phone]"
-# then Tier1Detector(strict_phone=True).
-phone = ["phonenumbers>=8.13"]
 # The bench harness (pii.bench, pii-bench CLI, README charts). Kept out of the core
 # install so a production image that only detects and redacts never pulls matplotlib:
 #   pip install "algolia-pii[bench]"   /   poetry install --extras bench
