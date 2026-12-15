@@ -193,8 +193,7 @@ DINERS_TEST_CARD = "36438999960016"
 
 # ARCEP numbering plan, art. 2.5.12 "Numeros pour oeuvres audiovisuelles" (decision
 # 2018-0881): six roots ARCEP never assigns, for use in fiction. 06 39 98 is left out:
-# libphonenumber rejects it (it sits in the Mayotte mobile block), and the `phone`
-# extra may validate.
+# libphonenumber rejects it (it sits in the Mayotte mobile block), so it is not used.
 FR_FICTION_ROOTS = ("01 99 00", "02 61 91", "03 53 01", "04 65 71", "05 36 49")
 
 

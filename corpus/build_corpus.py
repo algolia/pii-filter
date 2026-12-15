@@ -105,12 +105,21 @@ PHONES = [
     build(["Berlin: ", ("PHONE", "+493023125042")]),
     build(["US line ", ("PHONE", "+1 2025550188"), " (fiction range)"]),
     build(["fr ", ("PHONE", "+33 536495678"), " ok"]),
+    # The 00 international prefix, grouped and compact, from the same fiction
+    # ranges (normalized to "+" before libphonenumber validation).
+    build(["Call ", ("PHONE", "0033 1 99 00 12 34"), " after noon."]),
+    build(["FR compact ", ("PHONE", "0033199001234"), "."]),
+    build(["UK desk ", ("PHONE", "0044 20 7946 0958"), "."]),
+    build(["UK compact ", ("PHONE", "00442079460958"), "."]),
     # hard negatives
     # A compact national number has no "+" to anchor it: this 10-digit id is the
     # shape about 9% of random 10-digit ids share, so it stays out.
     neg("Order 0123456789 shipped today."),
     neg("Views +1234567 this week."),  # 7 digits: below E.164
     neg("Delta +1234567890123456 bytes."),  # 16 digits: above E.164
+    # Impossible international numbers the digit-count heuristic accepted.
+    neg("Call +1 111 111 1111 now."),  # unassigned NANP area code
+    neg("Ref +1 2345678901234 today."),  # impossible NANP length
     neg("See RFC 2616 section 4.2 for details."),
     neg("The build finished at 2026-06-29 in CI."),
     neg("Only 42 seats remain in room 204."),
